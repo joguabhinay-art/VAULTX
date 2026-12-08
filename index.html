@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050914"><title>VAULTX — Crypto</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="app-shell">
+<header class="topbar"><a class="brand" href="#"><span class="brand-mark">V</span> VAULT<span class="brand-x">X</span></a><button class="icon-button" id="menuButton" aria-label="Menu">☰</button></header>
+<section class="screen active" id="homeScreen">
+<div class="earth-stage"><div class="earth-glow"></div><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="earth"></div><div class="earth-caption"><span class="eyebrow">THE WORLD OF CRYPTO</span><span class="earth-subtitle">Explore beyond limits</span></div></div>
+<section class="market-section"><div class="section-heading"><h1>MARKET</h1><button class="text-button" id="viewAllButton">View all ↗</button></div><div class="market-head"><span>COIN</span><span>PRICE (USD)</span><span>24H</span></div><div id="homeCoins" class="coin-list"><div class="loading-state">Loading live market…</div></div></section>
+</section>
+<section class="screen inner-screen" id="marketScreen"><p class="eyebrow">VAULTX EXCHANGE</p><h1>MARKET</h1><label class="search-box">⌕ <input id="coinSearch" type="search" placeholder="Search coin or ticker"></label><div class="filter-row" id="filterRow"><button class="filter-chip active" data-filter="all">All Coins</button><button class="filter-chip" data-filter="trending">Trending</button><button class="filter-chip" data-filter="gainers">Top Gainers</button><button class="filter-chip" data-filter="losers">Top Losers</button></div><div class="market-head"><span>COIN</span><span>PRICE (USD)</span><span>24H</span></div><div id="marketCoins" class="coin-list"><div class="loading-state">Loading live market…</div></div><button class="load-more" id="loadMoreButton">Load more coins</button><p class="data-note">Market data provided by CoinGecko · USD</p></section>
+<section class="screen inner-screen wallet-screen" id="walletScreen"><p class="eyebrow">YOUR ASSETS</p><h1>WALLET</h1><div class="wallet-empty"><div class="wallet-symbol">◇</div><h2>Your wallet space</h2><p>Wallet balances will appear here when wallet connectivity is added.</p></div></section>
+<nav class="bottom-nav"><button class="nav-button active" data-screen="home" aria-label="Home">⌂</button><button class="nav-button" data-screen="market" aria-label="Market">⌁</button><button class="nav-button" data-screen="wallet" aria-label="Wallet">▱</button></nav>
+<div class="menu-backdrop" id="menuBackdrop"><aside class="menu-panel"><div class="menu-top"><strong>VAULTX</strong><button id="closeMenu" class="icon-button">×</button></div><p class="eyebrow">PREFERENCES</p><div class="menu-item"><span>Display currency</span><strong>USD $</strong></div><div class="menu-item"><span>Market data</span><strong>CoinGecko</strong></div></aside></div>
+</main><script src="script.js"></script></body></html>
