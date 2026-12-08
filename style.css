@@ -34,3 +34,9 @@
 
 /* Ensure hidden UI stays hidden even when component styles set display */
 [hidden]{display:none!important}
+
+/* Force-remove Market-only controls while Positions is selected */
+#marketScreen.positions-mode #filterRow,
+#marketScreen.positions-mode #marketColumns,
+#marketScreen.positions-mode #loadMoreButton,
+#marketScreen.positions-mode .search-box{display:none!important}
