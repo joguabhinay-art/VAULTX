@@ -31,14 +31,20 @@ function draw(){
 }
 function setMarketStatus(message,connected=false){const el=document.getElementById("marketDataStatus");if(el)el.textContent=message;marketConnected=connected}
 function toCoin(t){
-  const symbol=String(t.s||"");
+  if(!t||typeof t!=="object")return null;
+  // Binance REST /ticker/24hr uses long field names; the WebSocket ticker uses short names.
+  const symbol=String(t.symbol??t.s??"").toUpperCase();
   if(!symbol.endsWith("USDT"))return null;
   const base=symbol.slice(0,-4);
   if(!base||/(UP|DOWN|BULL|BEAR)$/.test(base))return null;
-  const price=Number(t.c),open=Number(t.o),high=Number(t.h),low=Number(t.l),volume=Number(t.q);
+  const price=Number(t.lastPrice??t.c);
+  const open=Number(t.openPrice??t.o);
+  const high=Number(t.highPrice??t.h);
+  const low=Number(t.lowPrice??t.l);
+  const volume=Number(t.quoteVolume??t.q);
   if(!Number.isFinite(price)||price<=0||!Number.isFinite(volume))return null;
-  const change=Number(t.P);
-  return {id:symbol,name:coinNames[base]||base,symbol:base.toLowerCase(),baseSymbol:base,image:"",current_price:price,price_change_percentage_24h:Number.isFinite(change)?change:(open?((price-open)/open)*100:null),high_24h:Number.isFinite(high)?high:null,low_24h:Number.isFinite(low)?low:null,total_volume:volume,quoteVolume:volume,binanceSymbol:symbol};
+  const change=Number(t.priceChangePercent??t.P);
+  return {id:symbol,name:coinNames[base]||base,symbol:base.toLowerCase(),baseSymbol:base,image:"",current_price:price,price_change_percentage_24h:Number.isFinite(change)?change:(Number.isFinite(open)&&open>0?((price-open)/open)*100:null),high_24h:Number.isFinite(high)?high:null,low_24h:Number.isFinite(low)?low:null,total_volume:volume,quoteVolume:volume,binanceSymbol:symbol};
 }
 function applyTicker(t){
   const coin=toCoin(t);if(!coin)return;
