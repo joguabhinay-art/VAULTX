@@ -138,7 +138,19 @@ function loadTradingViewChart(){
   const config={autosize:true,symbol:tradingViewSymbol(selectedCoin),interval:chartInterval,timezone:"Etc/UTC",theme:"dark",style:"1",locale:"en",allow_symbol_change:false,hide_side_toolbar:true,hide_top_toolbar:false,hide_legend:false,save_image:false,calendar:false,support_host:"https://www.tradingview.com"};
   const script=document.createElement("script");script.type="text/javascript";script.async=true;script.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";script.text=JSON.stringify(config);wrap.append(script);
 }
-function updateChartMarketStats(coin){\n  updateChartMarketStats(coin);\n}\nfunction openCoinChart(coin){
+function updateChartMarketStats(coin){
+  const sym=String(coin.symbol||"").toUpperCase();
+  document.getElementById("chartCoinName").textContent=coin.name||sym;
+  document.getElementById("chartCoinPair").textContent=sym+" / USDT";
+  document.getElementById("chartPrice").textContent=usd(coin.current_price);
+  const change=document.getElementById("chartChange");
+  change.textContent=pct(coin.price_change_percentage_24h);
+  change.className=Number(coin.price_change_percentage_24h)>=0?"positive":"negative";
+  document.getElementById("chartHigh").textContent=usd(coin.high_24h);
+  document.getElementById("chartLow").textContent=usd(coin.low_24h);
+  document.getElementById("chartVolume").textContent=compactUsd(coin.total_volume);
+}
+function openCoinChart(coin){
   if(!coin)return;
   selectedCoin=coin;returnScreen=document.getElementById("marketScreen").classList.contains("active")?"market":"home";chartInterval="60";
   const sym=String(coin.symbol||"").toUpperCase();
