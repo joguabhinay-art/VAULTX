@@ -1,7 +1,6 @@
 # VAULTX Exchange Architecture
 
 ## Product decision
-
 VAULTX is intended to be an independently branded exchange with its own application, backend, order book, trade records, balances, and positions. External liquidity is an execution/liquidity source, not the owner of the VAULTX user experience.
 
 ## Target architecture
@@ -32,17 +31,33 @@ VAULTX is intended to be an independently branded exchange with its own applicat
 
 Alternative terminal states include `REJECTED`, `CANCELED`, and `EXPIRED`. A routed order can have multiple child executions; all child fills must reconcile to the parent order quantity and fees.
 
+## Backend foundation currently created
+
+The existing Supabase project has been repurposed for VAULTX data. Its previous GPT COIN user and application data was cleared before this setup. The Supabase project itself and its existing Auth/Storage infrastructure were retained.
+
+A private Postgres schema named `vaultx` now contains these empty tables:
+
+- `user_accounts` — VAULTX account state linked to Supabase Auth users.
+- `ledger_accounts` and `ledger_entries` — ledger structure for future double-entry balance accounting.
+- `orders` and `executions` — order lifecycle and trusted venue execution records.
+- `positions` — position records derived from confirmed executions/ledger events.
+- `audit_events` — operational audit trail.
+
+All seven tables have RLS enabled. The `vaultx` schema is not exposed to public/anon/authenticated API roles; only the trusted server-side `service_role` has table grants. No service-role/secret key is stored in the client or GitHub. Database checks confirmed that anon and authenticated roles cannot SELECT these tables, and the Supabase security checks returned no warning-level findings.
+
+This is a schema foundation only. No Edge Functions, app authentication flow, order execution, live provider, chart feed, wallet custody, or real-money trading have been connected or enabled yet. The Supabase dashboard project display name may still show its old label until renamed in project settings.
+
 ## Rollout stages
 
-1. Design and threat-model review.
-2. Separate VAULTX backend/database project and sandbox credentials.
-3. Authentication, ledger, order records, and audit trail.
-4. Paper/sandbox matching engine and deterministic tests.
-5. Liquidity-provider integration in sandbox, including failure and reconciliation tests.
-6. Market-data normalization and chart datafeed.
+1. ~~Design and threat-model review.~~
+2. ~~Create the VAULTX database foundation in the existing Supabase project.~~
+3. Implement authentication and server-side API/Edge Functions for the ledger, order records, and audit trail.
+4. Build a paper/sandbox matching engine and deterministic tests.
+5. Select and integrate an external liquidity provider in sandbox, including failure and reconciliation tests.
+6. Select the market-data source and build normalized market data/chart integration. TradingView chart technology is display/charting, not the exchange's sole market-data API.
 7. Independent security review, legal/compliance sign-off, and operational readiness.
 8. Only then consider enabling real-money functionality.
 
 ## Current status
 
-This document records the approved hybrid direction. It does not represent a deployed exchange, connected liquidity provider, live market-data feed, wallet, or enabled real-money trading system. The current static website remains a prototype until these services are implemented and verified.
+The database foundation exists and has been verified. This does not represent a deployed exchange, connected liquidity provider, live market-data feed, production wallet, or enabled real-money trading system. The current static website remains a prototype until the remaining services are implemented and verified.
