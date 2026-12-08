@@ -1,43 +1,79 @@
-const API="https://api.coingecko.com/api/v3";
+const BINANCE_REST="https://data-api.binance.vision/api/v3";
+const BINANCE_WS="wss://data-stream.binance.vision:443/ws/!ticker_1d@arr";
 const home=document.getElementById("homeCoins"), market=document.getElementById("marketCoins");
 const search=document.getElementById("coinSearch"), more=document.getElementById("loadMoreButton");
-let coins=[], trending=[], positions=[], page=1, filter="all", query="", busy=false, positionView="open", marketView="market";
+const coinNames={BTC:"Bitcoin",ETH:"Ethereum",BNB:"BNB",XRP:"XRP",SOL:"Solana",TRX:"TRON",DOGE:"Dogecoin",ADA:"Cardano",AVAX:"Avalanche",LINK:"Chainlink",DOT:"Polkadot",LTC:"Litecoin",BCH:"Bitcoin Cash",ATOM:"Cosmos",ETC:"Ethereum Classic",XLM:"Stellar",NEAR:"NEAR Protocol",APT:"Aptos",SUI:"Sui",TON:"Toncoin",SHIB:"Shiba Inu",UNI:"Uniswap",AAVE:"Aave",FIL:"Filecoin",ICP:"Internet Computer",ALGO:"Algorand",VET:"VeChain",HBAR:"Hedera",OP:"Optimism",ARB:"Arbitrum",PEPE:"Pepe",WIF:"dogwifhat",RENDER:"Render",FET:"Artificial Superintelligence",INJ:"Injective",SEI:"Sei",TIA:"Celestia",MKR:"Maker",EOS:"EOS",XMR:"Monero",ZEC:"Zcash",DASH:"Dash",KAVA:"Kava",GRT:"The Graph",SAND:"The Sandbox",MANA:"Decentraland",AXS:"Axie Infinity",THETA:"Theta Network",RUNE:"THORChain",JUP:"Jupiter",BONK:"Bonk",FLOKI:"FLOKI",CRV:"Curve DAO",SNX:"Synthetix",DYDX:"dYdX",COMP:"Compound",ENS:"Ethereum Name Service",PENDLE:"Pendle",ONDO:"Ondo",ENA:"Ethena",TAO:"Bittensor",QNT:"Quant",EGLD:"MultiversX",IOTA:"IOTA",XTZ:"Tezos",NEO:"NEO",ZIL:"Zilliqa",CHZ:"Chiliz",1INCH:"1inch"};
+let coins=[], allMarketCoins=[], trending=[], positions=[], page=1, filter="all", query="", busy=false, positionView="open", marketView="market", marketSocket=null, reconnectDelay=1500, marketRefreshQueued=false, marketConnected=false;
 const usd=n=>n==null?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:n<1?4:2,maximumFractionDigits:n<1?6:2}).format(n);
 const pct=n=>n==null?"—":(n>0?"+":"")+Number(n).toFixed(2)+"%";
-function row(c){const el=document.createElement("div");el.className="coin-row";el.dataset.coinId=c.id;el.tabIndex=0;el.setAttribute("role","button");el.setAttribute("aria-label","Open "+c.name+" trading chart");const who=document.createElement("div");who.className="coin-identity";const img=document.createElement("img");img.className="coin-logo";img.src=c.image||"";img.alt="";img.loading="lazy";const names=document.createElement("div");names.className="coin-name";const title=document.createElement("strong");title.textContent=c.name;const ticker=document.createElement("small");ticker.textContent=c.symbol;names.append(title,ticker);who.append(img,names);const price=document.createElement("div");price.className="coin-price";price.textContent=usd(c.current_price);const change=document.createElement("div");change.className="coin-change "+(Number(c.price_change_percentage_24h)>=0?"positive":"negative");change.textContent=pct(c.price_change_percentage_24h);el.append(who,price,change);return el}
-function render(target,list){target.replaceChildren();if(!list.length){const e=document.createElement("div");e.className="empty-state";e.textContent="No matching coins found.";target.append(e);return}list.forEach(c=>target.append(row(c)))}
+function row(c){const el=document.createElement("div");el.className="coin-row";el.dataset.coinId=c.id;el.tabIndex=0;el.setAttribute("role","button");el.setAttribute("aria-label","Open "+c.name+" trading chart");const who=document.createElement("div");who.className="coin-identity";const img=document.createElement("img");img.className="coin-logo";img.alt="";img.loading="lazy";if(c.image)img.src=c.image;else img.hidden=true;const names=document.createElement("div");names.className="coin-name";const title=document.createElement("strong");title.textContent=c.name;const ticker=document.createElement("small");ticker.textContent=c.symbol;names.append(title,ticker);who.append(img,names);const price=document.createElement("div");price.className="coin-price";price.textContent=usd(c.current_price);const change=document.createElement("div");change.className="coin-change "+(Number(c.price_change_percentage_24h)>=0?"positive":"negative");change.textContent=pct(c.price_change_percentage_24h);el.append(who,price,change);return el}
+function render(target,list){target.replaceChildren();if(!list.length){const e=document.createElement("div");e.className="empty-state";e.textContent="No matching Binance USDT markets found.";target.append(e);return}list.forEach(c=>target.append(row(c)))}
 function renderPositions(){
   const host=document.getElementById("positionsList");
   const list=positions.filter(p=>positionView==="open"?!p.closed:!!p.closed);
   host.replaceChildren();
-  if(!list.length){
-    const empty=document.createElement("div");empty.className="position-empty";
-    const icon=document.createElement("div");icon.className="empty-icon";icon.textContent="↗";
-    const title=document.createElement("strong");title.textContent=positionView==="open"?"No open positions yet":"No trade history yet";
-    const note=document.createElement("p");note.textContent="Your executed trades will appear here with entry price, current price and profit or loss.";
-    empty.append(icon,title,note);host.append(empty);return;
-  }
-  list.forEach(p=>{
-    const card=document.createElement("article");card.className="position-card";
-    const top=document.createElement("div");top.className="position-top";
-    const coin=document.createElement("div");coin.className="position-coin";
-    const name=document.createElement("span");name.textContent=(p.symbol||"").toUpperCase()+" / USD";coin.append(name);
-    const side=document.createElement("span");side.className="position-side"+(p.side==="SHORT"?" short":"");side.textContent=p.side||"LONG";coin.append(side);
-    const pnl=document.createElement("div");pnl.className="position-pnl "+(Number(p.pnl)>=0?"positive":"negative");pnl.textContent=usd(p.pnl);
-    const percent=document.createElement("small");percent.textContent=pct(p.pnlPercent);pnl.append(percent);top.append(coin,pnl);
-    const metrics=document.createElement("div");metrics.className="position-metrics";
-    [["Entry Price",usd(p.entryPrice)],["Current Price",usd(p.currentPrice)],["Size",String(p.size||"—")],["Status",p.closed?"Closed":"Open"]].forEach(([label,value])=>{
-      const item=document.createElement("div");item.className="position-metric";
-      const l=document.createElement("span");l.textContent=label;const v=document.createElement("strong");v.textContent=value;item.append(l,v);metrics.append(item);
-    });
-    card.append(top,metrics);host.append(card);
-  });
+  if(!list.length){const empty=document.createElement("div");empty.className="position-empty";const icon=document.createElement("div");icon.className="empty-icon";icon.textContent="↗";const title=document.createElement("strong");title.textContent=positionView==="open"?"No open positions yet":"No trade history yet";const note=document.createElement("p");note.textContent="Your executed trades will appear here with entry price, current price and profit or loss.";empty.append(icon,title,note);host.append(empty);return}
+  list.forEach(p=>{const card=document.createElement("article");card.className="position-card";const top=document.createElement("div");top.className="position-top";const coin=document.createElement("div");coin.className="position-coin";const name=document.createElement("span");name.textContent=(p.symbol||"").toUpperCase()+" / USD";coin.append(name);const side=document.createElement("span");side.className="position-side"+(p.side==="SHORT"?" short":"");side.textContent=p.side||"LONG";coin.append(side);const pnl=document.createElement("div");pnl.className="position-pnl "+(Number(p.pnl)>=0?"positive":"negative");pnl.textContent=usd(p.pnl);const percent=document.createElement("small");percent.textContent=pct(p.pnlPercent);pnl.append(percent);top.append(coin,pnl);const metrics=document.createElement("div");metrics.className="position-metrics";[["Entry Price",usd(p.entryPrice)],["Current Price",usd(p.currentPrice)],["Size",String(p.size||"—")],["Status",p.closed?"Closed":"Open"]].forEach(([label,value])=>{const item=document.createElement("div");item.className="position-metric";const l=document.createElement("span");l.textContent=label;const v=document.createElement("strong");v.textContent=value;item.append(l,v);metrics.append(item)});card.append(top,metrics);host.append(card)});
 }
-function draw(){render(home,coins.slice(0,15));const positionsMode=marketView==="positions";document.getElementById("marketScreen").classList.toggle("positions-mode",positionsMode);document.querySelectorAll(".market-view-tab").forEach(b=>b.classList.toggle("active",b.dataset.marketView===marketView));document.getElementById("positionSwitch").hidden=!positionsMode;document.getElementById("positionsList").hidden=!positionsMode;document.getElementById("coinSearch").hidden=positionsMode;document.getElementById("filterRow").hidden=positionsMode;document.getElementById("marketColumns").hidden=positionsMode;market.hidden=positionsMode;more.hidden=positionsMode||filter==="trending"||!!query;document.querySelector(".data-note").hidden=positionsMode;if(positionsMode){renderPositions();return}let list=[...coins];if(filter==="gainers")list.sort((a,b)=>(b.price_change_percentage_24h??-Infinity)-(a.price_change_percentage_24h??-Infinity));if(filter==="losers")list.sort((a,b)=>(a.price_change_percentage_24h??Infinity)-(b.price_change_percentage_24h??Infinity));if(filter==="trending"&&trending.length)list=trending.map(id=>list.find(c=>c.id===id)).filter(Boolean);if(query)list=list.filter(c=>c.name.toLowerCase().includes(query)||c.symbol.toLowerCase().includes(query));render(market,list);more.hidden=filter==="trending"||!!query}
-async function fetchPage(p){const u=new URL(API+"/coins/markets");u.search=new URLSearchParams({vs_currency:"usd",order:"market_cap_desc",per_page:"100",page:String(p),sparkline:"false",price_change_percentage:"24h"});const r=await fetch(u);if(!r.ok)throw Error("CoinGecko response "+r.status);return r.json()}
-async function initial(){home.innerHTML='<div class="loading-state">Loading live market…</div>';market.innerHTML='<div class="loading-state">Loading live market…</div>';try{coins=await fetchPage(1);draw()}catch(e){console.error(e);home.textContent="Live market temporarily unavailable. Please try again.";market.textContent="Live market temporarily unavailable. Please try again."}}
-async function loadMore(){if(busy)return;busy=true;more.disabled=true;more.textContent="Loading…";try{page++;const next=await fetchPage(page);coins.push(...next);draw();more.textContent=next.length?"Load more coins":"No more coins";more.disabled=!next.length}catch(e){page=Math.max(1,page-1);more.textContent="Try again";console.error(e)}finally{busy=false}}
-async function getTrending(){try{const r=await fetch(API+"/search/trending");if(!r.ok)throw Error("Trending unavailable");const d=await r.json();trending=(d.coins||[]).map(x=>x.item?.id).filter(Boolean);if(filter==="trending")draw()}catch(e){console.warn(e)}}
+function draw(){
+  render(home,coins.slice(0,15));
+  const positionsMode=marketView==="positions";
+  document.getElementById("marketScreen").classList.toggle("positions-mode",positionsMode);
+  document.querySelectorAll(".market-view-tab").forEach(b=>b.classList.toggle("active",b.dataset.marketView===marketView));
+  document.getElementById("positionSwitch").hidden=!positionsMode;document.getElementById("positionsList").hidden=!positionsMode;document.getElementById("coinSearch").hidden=positionsMode;document.getElementById("filterRow").hidden=positionsMode;document.getElementById("marketColumns").hidden=positionsMode;market.hidden=positionsMode;more.hidden=positionsMode||filter==="trending"||!!query;document.querySelector(".data-note").hidden=positionsMode;
+  if(positionsMode){renderPositions();return}
+  let list=[...coins];
+  if(filter==="gainers")list.sort((a,b)=>(b.price_change_percentage_24h??-Infinity)-(a.price_change_percentage_24h??-Infinity));
+  if(filter==="losers")list.sort((a,b)=>(a.price_change_percentage_24h??Infinity)-(b.price_change_percentage_24h??Infinity));
+  if(filter==="trending")list=list.slice(0,20);
+  if(query)list=list.filter(c=>c.name.toLowerCase().includes(query)||c.symbol.toLowerCase().includes(query));
+  render(market,list);more.hidden=filter==="trending"||!!query||page*100>=allMarketCoins.length;
+}
+function setMarketStatus(message,connected=false){const el=document.getElementById("marketDataStatus");if(el)el.textContent=message;marketConnected=connected}
+function toCoin(t){
+  const symbol=String(t.s||"");
+  if(!symbol.endsWith("USDT"))return null;
+  const base=symbol.slice(0,-4);
+  if(!base||/(UP|DOWN|BULL|BEAR)$/.test(base))return null;
+  const price=Number(t.c),open=Number(t.o),high=Number(t.h),low=Number(t.l),volume=Number(t.q);
+  if(!Number.isFinite(price)||price<=0||!Number.isFinite(volume))return null;
+  const change=Number(t.P);
+  return {id:symbol,name:coinNames[base]||base,symbol:base.toLowerCase(),baseSymbol:base,image:"",current_price:price,price_change_percentage_24h:Number.isFinite(change)?change:(open?((price-open)/open)*100:null),high_24h:Number.isFinite(high)?high:null,low_24h:Number.isFinite(low)?low:null,total_volume:volume,quoteVolume:volume,binanceSymbol:symbol};
+}
+function applyTicker(t){
+  const coin=toCoin(t);if(!coin)return;
+  const existing=allMarketCoins.findIndex(x=>x.id===coin.id);
+  if(existing>=0)Object.assign(allMarketCoins[existing],coin);else allMarketCoins.push(coin);
+}
+function refreshVisibleMarket(){
+  if(marketRefreshQueued)return;marketRefreshQueued=true;
+  setTimeout(()=>{marketRefreshQueued=false;allMarketCoins.sort((a,b)=>(b.quoteVolume||0)-(a.quoteVolume||0));coins=allMarketCoins.slice(0,page*100);draw();if(selectedCoin){const fresh=allMarketCoins.find(c=>c.id===selectedCoin.id);if(fresh){selectedCoin=fresh;updateChartMarketStats(fresh)}}},900);
+}
+async function loadBinanceMarket(){
+  setMarketStatus("Connecting to live Binance market data…");
+  try{
+    const response=await fetch(BINANCE_REST+"/ticker/24hr");
+    if(!response.ok)throw Error("Binance market request failed: "+response.status);
+    const data=await response.json();
+    allMarketCoins=data.map(toCoin).filter(Boolean).sort((a,b)=>(b.quoteVolume||0)-(a.quoteVolume||0));
+    if(!allMarketCoins.length)throw Error("No Binance USDT spot markets returned");
+    page=1;coins=allMarketCoins.slice(0,100);draw();
+    setMarketStatus("Live Binance Spot feed · USDT≈USD · connecting stream",false);
+    connectBinanceStream();
+  }catch(error){console.error(error);setMarketStatus("Binance live market unavailable. Please retry later.",false);home.textContent="Live market temporarily unavailable. Please try again.";market.textContent="Live market temporarily unavailable. Please try again."}
+}
+function connectBinanceStream(){
+  try{
+    marketSocket=new WebSocket(BINANCE_WS);
+    marketSocket.onopen=()=>{reconnectDelay=1500;setMarketStatus("LIVE · Binance Spot · USDT≈USD",true)};
+    marketSocket.onmessage=event=>{
+      try{const payload=JSON.parse(event.data);if(Array.isArray(payload)){payload.forEach(applyTicker)}else if(payload.data&&Array.isArray(payload.data)){payload.data.forEach(applyTicker)}refreshVisibleMarket()}catch(error){console.warn("Invalid Binance ticker update",error)}
+    };
+    marketSocket.onerror=()=>setMarketStatus("Reconnecting to Binance live feed…",false);
+    marketSocket.onclose=()=>{setMarketStatus("Reconnecting to Binance live feed…",false);const delay=reconnectDelay;reconnectDelay=Math.min(reconnectDelay*2,30000);setTimeout(connectBinanceStream,delay)};
+  }catch(error){console.error(error);setMarketStatus("Binance live feed connection failed.",false);setTimeout(connectBinanceStream,reconnectDelay)}
+}
+async function loadMore(){if(busy)return;busy=true;more.disabled=true;more.textContent="Loading…";try{page++;coins=allMarketCoins.slice(0,page*100);draw();more.textContent=page*100<allMarketCoins.length?"Load more coins":"All available markets loaded";more.disabled=page*100>=allMarketCoins.length}catch(error){page=Math.max(1,page-1);more.textContent="Try again";console.error(error)}finally{busy=false}}
 function screen(name){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));document.getElementById(name+"Screen").classList.add("active");document.querySelectorAll(".nav-button").forEach(b=>b.classList.toggle("active",b.dataset.screen===name));window.scrollTo({top:0,behavior:"smooth"})}
 document.querySelectorAll(".nav-button").forEach(b=>b.addEventListener("click",()=>screen(b.dataset.screen)));
 document.getElementById("viewAllButton").addEventListener("click",()=>screen("market"));
@@ -82,7 +118,7 @@ function initEarth3D(){
   resize();animate();
 }
 
-initial();getTrending();initEarth3D();
+loadBinanceMarket();initEarth3D();
 
 let selectedCoin=null, returnScreen="market", chartInterval="60", orderType="market";
 const compactUsd=n=>n==null?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:2}).format(n);
@@ -102,7 +138,7 @@ function loadTradingViewChart(){
   const config={autosize:true,symbol:tradingViewSymbol(selectedCoin),interval:chartInterval,timezone:"Etc/UTC",theme:"dark",style:"1",locale:"en",allow_symbol_change:false,hide_side_toolbar:true,hide_top_toolbar:false,hide_legend:false,save_image:false,calendar:false,support_host:"https://www.tradingview.com"};
   const script=document.createElement("script");script.type="text/javascript";script.async=true;script.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";script.text=JSON.stringify(config);wrap.append(script);
 }
-function openCoinChart(coin){
+function updateChartMarketStats(coin){\n  updateChartMarketStats(coin);\n}\nfunction openCoinChart(coin){
   if(!coin)return;
   selectedCoin=coin;returnScreen=document.getElementById("marketScreen").classList.contains("active")?"market":"home";chartInterval="60";
   const sym=String(coin.symbol||"").toUpperCase();
