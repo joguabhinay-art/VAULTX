@@ -3,6 +3,15 @@
 ## Product decision
 VAULTX is intended to be an independently branded exchange with its own application, backend, order book, trade records, balances, and positions. External liquidity is an execution/liquidity source, not the owner of the VAULTX user experience.
 
+## Current market-data provider decision
+
+- The initial public market feed is Binance Spot public market data for active USDT-quoted spot pairs.
+- The browser uses the public market-data REST endpoint for the initial snapshot and the public WebSocket rolling 24-hour ticker stream for updates. Binance documents the all-market ticker stream at approximately 1-second update speed and provides a market-data-only endpoint that does not require an API key.
+- The market list is ranked by Binance USDT quote volume, not global market capitalization. Only pairs listed on Binance Spot and quoted in USDT are included.
+- Displayed USD values are a USDT≈USD reference, not a guaranteed USD conversion. This distinction must remain visible in the app.
+- TradingView remains a chart-rendering integration only. Binance public market data does not execute VAULTX customer orders and does not make Binance the owner/operator of the VAULTX exchange.
+- The browser feed is a prototype integration. Production market data should be normalized and served through the VAULTX backend, with monitoring, stale-data detection, source failover policy, and licensing/terms review before launch.
+
 ## Target architecture
 
 1. **VAULTX client** — market, chart, order ticket, wallet, open positions, and trade history.
