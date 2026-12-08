@@ -17,4 +17,41 @@ document.getElementById("viewAllButton").addEventListener("click",()=>screen("ma
 document.getElementById("filterRow").addEventListener("click",e=>{const b=e.target.closest("[data-filter]");if(!b)return;filter=b.dataset.filter;document.querySelectorAll(".filter-chip").forEach(x=>x.classList.toggle("active",x===b));draw()});
 search.addEventListener("input",e=>{query=e.target.value.trim().toLowerCase();draw()});more.addEventListener("click",loadMore);
 const backdrop=document.getElementById("menuBackdrop");document.getElementById("menuButton").addEventListener("click",()=>backdrop.classList.add("open"));document.getElementById("closeMenu").addEventListener("click",()=>backdrop.classList.remove("open"));backdrop.addEventListener("click",e=>{if(e.target===backdrop)backdrop.classList.remove("open")});
-initial();getTrending();
+
+function initEarth3D(){
+  const host=document.getElementById("earth3d");
+  if(!host||!window.THREE){console.warn("3D globe could not load: Three.js unavailable");return}
+  const THREE=window.THREE;
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(38,1,.1,100);
+  camera.position.z=4.2;
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.setSize(host.clientWidth,host.clientHeight,false);
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.setClearColor(0x000000,0);
+  host.replaceChildren(renderer.domElement);
+  const globe=new THREE.Group();scene.add(globe);
+  const geometry=new THREE.SphereGeometry(1.35,96,96);
+  const loader=new THREE.TextureLoader();
+  loader.setCrossOrigin("anonymous");
+  loader.load("https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg",texture=>{
+    texture.colorSpace=THREE.SRGBColorSpace;
+    const material=new THREE.MeshPhongMaterial({map:texture,shininess:12,specular:new THREE.Color(0x24466b)});
+    globe.add(new THREE.Mesh(geometry,material));
+  },undefined,error=>console.warn("Earth texture failed to load",error));
+  const ambient=new THREE.AmbientLight(0x9bbce8,1.45);scene.add(ambient);
+  const sun=new THREE.DirectionalLight(0xffffff,2.4);sun.position.set(-3,2,4);scene.add(sun);
+  const rim=new THREE.Mesh(new THREE.SphereGeometry(1.39,64,64),new THREE.MeshBasicMaterial({color:0x258ce8,transparent:true,opacity:.12,side:THREE.BackSide}));
+  globe.add(rim);
+  let dragging=false,lastX=0,lastY=0,velocity=.003;
+  renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+  renderer.domElement.addEventListener("pointermove",e=>{if(!dragging)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;globe.rotation.y+=dx*.008;globe.rotation.x=Math.max(-.8,Math.min(.8,globe.rotation.x+dy*.005));velocity=dx*.0008;lastX=e.clientX;lastY=e.clientY});
+  const stopDrag=()=>{dragging=false};renderer.domElement.addEventListener("pointerup",stopDrag);renderer.domElement.addEventListener("pointercancel",stopDrag);
+  const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};
+  if("ResizeObserver" in window){new ResizeObserver(resize).observe(host)}else{window.addEventListener("resize",resize)}
+  const animate=()=>{requestAnimationFrame(animate);if(!dragging){globe.rotation.y+=velocity;velocity+=(.0018-velocity)*.012}renderer.render(scene,camera)};
+  resize();animate();
+}
+
+initial();getTrending();initEarth3D();
