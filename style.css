@@ -83,3 +83,5 @@
 .coin-row{cursor:pointer}
 .coin-row:focus-visible{outline:2px solid var(--gold);outline-offset:-2px;border-radius:8px}
 @media(max-height:760px){.tradingview-frame{height:34vh;min-height:260px}.chart-price-block{padding-top:10px;padding-bottom:8px}.chart-stats{padding-bottom:9px}}
+
+.coin-logo-fallback{width:31px;height:31px;flex:0 0 31px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#193d65,#102038);border:1px solid rgba(231,196,119,.35);color:#e7c477;font-size:9px;font-weight:800;letter-spacing:-.03em;text-transform:uppercase}
