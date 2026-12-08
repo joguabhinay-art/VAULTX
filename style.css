@@ -30,3 +30,7 @@
 .market-view-tab.active{color:var(--gold);border-bottom-color:var(--gold)}
 .search-box{margin-top:0}
 @media(max-width:360px){.market-title-row{gap:16px}.market-view-tab{font-size:19px;letter-spacing:.08em}}
+
+
+/* Ensure hidden UI stays hidden even when component styles set display */
+[hidden]{display:none!important}
