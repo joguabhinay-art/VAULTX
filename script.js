@@ -3,11 +3,28 @@ const BINANCE_WS="wss://data-stream.binance.vision:443/ws/!ticker_1d@arr";
 const home=document.getElementById("homeCoins"), market=document.getElementById("marketCoins");
 const search=document.getElementById("coinSearch"), more=document.getElementById("loadMoreButton");
 const coinNames={BTC:"Bitcoin",ETH:"Ethereum",BNB:"BNB",XRP:"XRP",SOL:"Solana",TRX:"TRON",DOGE:"Dogecoin",ADA:"Cardano",AVAX:"Avalanche",LINK:"Chainlink",DOT:"Polkadot",LTC:"Litecoin",BCH:"Bitcoin Cash",ATOM:"Cosmos",ETC:"Ethereum Classic",XLM:"Stellar",NEAR:"NEAR Protocol",APT:"Aptos",SUI:"Sui",TON:"Toncoin",SHIB:"Shiba Inu",UNI:"Uniswap",AAVE:"Aave",FIL:"Filecoin",ICP:"Internet Computer",ALGO:"Algorand",VET:"VeChain",HBAR:"Hedera",OP:"Optimism",ARB:"Arbitrum",PEPE:"Pepe",WIF:"dogwifhat",RENDER:"Render",FET:"Artificial Superintelligence",INJ:"Injective",SEI:"Sei",TIA:"Celestia",MKR:"Maker",EOS:"EOS",XMR:"Monero",ZEC:"Zcash",DASH:"Dash",KAVA:"Kava",GRT:"The Graph",SAND:"The Sandbox",MANA:"Decentraland",AXS:"Axie Infinity",THETA:"Theta Network",RUNE:"THORChain",JUP:"Jupiter",BONK:"Bonk",FLOKI:"FLOKI",CRV:"Curve DAO",SNX:"Synthetix",DYDX:"dYdX",COMP:"Compound",ENS:"Ethereum Name Service",PENDLE:"Pendle",ONDO:"Ondo",ENA:"Ethena",TAO:"Bittensor",QNT:"Quant",EGLD:"MultiversX",IOTA:"IOTA",XTZ:"Tezos",NEO:"NEO",ZIL:"Zilliqa",CHZ:"Chiliz", "1INCH":"1inch"};
-let coins=[], allMarketCoins=[], trending=[], positions=[], page=1, filter="all", query="", busy=false, positionView="open", marketView="market", marketSocket=null, reconnectDelay=1500, marketRefreshQueued=false, marketConnected=false;
+let coins=[], allMarketCoins=[], coinById=new Map(), trending=[], positions=[], page=1, filter="all", query="", busy=false, positionView="open", marketView="market", marketSocket=null, reconnectDelay=1500, marketRefreshQueued=false, marketConnected=false, lastMarketSort=0;
 const usd=n=>n==null?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:n<1?4:2,maximumFractionDigits:n<1?6:2}).format(n);
 const pct=n=>n==null?"—":(n>0?"+":"")+Number(n).toFixed(2)+"%";
 function row(c,priority=false){const el=document.createElement("div");el.className="coin-row";el.dataset.coinId=c.id;el.tabIndex=0;el.setAttribute("role","button");el.setAttribute("aria-label","Open "+c.name+" trading chart");const who=document.createElement("div");who.className="coin-identity";const img=document.createElement("img");img.className="coin-logo";img.alt=c.name+" logo";img.decoding="async";img.loading=priority?"eager":"lazy";img.fetchPriority=priority?"high":"auto";img.src=c.image;img.onerror=()=>{if(img.dataset.fallback!=="used"&&c.fallbackImage){img.dataset.fallback="used";img.src=c.fallbackImage;return}const mark=document.createElement("span");mark.className="coin-logo-fallback";mark.textContent=String(c.baseSymbol||c.symbol||"?").slice(0,3);img.replaceWith(mark)};const names=document.createElement("div");names.className="coin-name";const title=document.createElement("strong");title.textContent=c.name;const ticker=document.createElement("small");ticker.textContent=c.symbol;names.append(title,ticker);who.append(img,names);const price=document.createElement("div");price.className="coin-price";price.textContent=usd(c.current_price);const change=document.createElement("div");change.className="coin-change "+(Number(c.price_change_percentage_24h)>=0?"positive":"negative");change.textContent=pct(c.price_change_percentage_24h);el.append(who,price,change);return el}
-function render(target,list){if(!list.length){target.replaceChildren();const e=document.createElement("div");e.className="empty-state";e.textContent="No matching Binance USDT markets found.";target.append(e);return}const existing=new Map(Array.from(target.querySelectorAll(".coin-row")).map(el=>[el.dataset.coinId,el]));const fragment=document.createDocumentFragment();list.forEach((c,index)=>{let el=existing.get(c.id);if(el){existing.delete(c.id);const price=el.querySelector(".coin-price");if(price)price.textContent=usd(c.current_price);const change=el.querySelector(".coin-change");if(change){change.className="coin-change "+(Number(c.price_change_percentage_24h)>=0?"positive":"negative");change.textContent=pct(c.price_change_percentage_24h)}}else{el=row(c,index<20)}fragment.append(el)});target.replaceChildren(fragment)}
+function updateCoinRow(el,c){
+  const price=el.querySelector(".coin-price");if(price)price.textContent=usd(c.current_price);
+  const change=el.querySelector(".coin-change");if(change){change.className="coin-change "+(Number(c.price_change_percentage_24h)>=0?"positive":"negative");change.textContent=pct(c.price_change_percentage_24h)}
+}
+function render(target,list){
+  if(!list.length){target.replaceChildren();const e=document.createElement("div");e.className="empty-state";e.textContent="No matching Binance USDT markets found.";target.append(e);return}
+  const current=Array.from(target.querySelectorAll(".coin-row"));
+  const sameOrder=current.length===list.length&&current.every((el,i)=>el.dataset.coinId===list[i].id);
+  const existing=new Map(current.map(el=>[el.dataset.coinId,el]));
+  const fragment=document.createDocumentFragment();
+  list.forEach((c,index)=>{
+    let el=existing.get(c.id);
+    if(el){existing.delete(c.id);updateCoinRow(el,c)}
+    else el=row(c,index<20);
+    if(!sameOrder)fragment.append(el);
+  });
+  if(!sameOrder)target.replaceChildren(fragment);
+}
 function renderPositions(){
   const host=document.getElementById("positionsList");
   const list=positions.filter(p=>positionView==="open"?!p.closed:!!p.closed);
@@ -51,12 +68,30 @@ function toCoin(t){
 }
 function applyTicker(t){
   const coin=toCoin(t);if(!coin)return;
-  const existing=allMarketCoins.findIndex(x=>x.id===coin.id);
-  if(existing>=0)Object.assign(allMarketCoins[existing],coin);else allMarketCoins.push(coin);
+  const existing=coinById.get(coin.id);
+  if(existing)Object.assign(existing,coin);
+  else{coinById.set(coin.id,coin);allMarketCoins.push(coin)}
 }
 function refreshVisibleMarket(){
   if(marketRefreshQueued)return;marketRefreshQueued=true;
-  setTimeout(()=>{marketRefreshQueued=false;allMarketCoins.sort((a,b)=>(b.quoteVolume||0)-(a.quoteVolume||0));coins=allMarketCoins.slice(0,page*100);draw();if(selectedCoin){const fresh=allMarketCoins.find(c=>c.id===selectedCoin.id);if(fresh){selectedCoin=fresh;updateChartMarketStats(fresh)}}},900);
+  setTimeout(()=>{
+    marketRefreshQueued=false;
+    const now=Date.now();
+    if(now-lastMarketSort>=10000){
+      allMarketCoins.sort((a,b)=>(b.quoteVolume||0)-(a.quoteVolume||0));
+      coins=allMarketCoins.slice(0,page*100);lastMarketSort=now;draw();
+    }else{
+      const visibleIds=new Set();
+      [home,market].forEach(host=>{
+        if(!host||host.hidden)return;
+        host.querySelectorAll(".coin-row").forEach(el=>{
+          const coin=coinById.get(el.dataset.coinId);
+          if(coin){updateCoinRow(el,coin);visibleIds.add(coin.id)}
+        });
+      });
+    }
+    if(selectedCoin){const fresh=coinById.get(selectedCoin.id);if(fresh){selectedCoin=fresh;updateChartMarketStats(fresh)}}
+  },1000);
 }
 async function loadBinanceMarket(){
   setMarketStatus("Connecting to live Binance market data…");
@@ -64,7 +99,7 @@ async function loadBinanceMarket(){
     const response=await fetch(BINANCE_REST+"/ticker/24hr");
     if(!response.ok)throw Error("Binance market request failed: "+response.status);
     const data=await response.json();
-    allMarketCoins=data.map(toCoin).filter(Boolean).sort((a,b)=>(b.quoteVolume||0)-(a.quoteVolume||0));
+    allMarketCoins=data.map(toCoin).filter(Boolean).sort((a,b)=>(b.quoteVolume||0)-(a.quoteVolume||0));coinById.clear();allMarketCoins.forEach(c=>coinById.set(c.id,c));lastMarketSort=Date.now();
     if(!allMarketCoins.length)throw Error("No Binance USDT spot markets returned");
     page=1;coins=allMarketCoins.slice(0,100);draw();
     setMarketStatus("Live Binance Spot feed · USDT≈USD · connecting stream",false);
