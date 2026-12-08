@@ -33,7 +33,7 @@ Alternative terminal states include `REJECTED`, `CANCELED`, and `EXPIRED`. A rou
 
 ## Backend foundation currently created
 
-The existing Supabase project has been repurposed for VAULTX data. Its previous GPT COIN user and application data was cleared before this setup. The Supabase project itself and its existing Auth/Storage infrastructure were retained.
+The existing Supabase project is being used exclusively as the VAULTX backend. The database has been cleared of the previous application tables and user records; the managed Supabase Auth and Storage infrastructure remains in place.
 
 A private Postgres schema named `vaultx` now contains these empty tables:
 
@@ -45,7 +45,7 @@ A private Postgres schema named `vaultx` now contains these empty tables:
 
 All seven tables have RLS enabled. The `vaultx` schema is not exposed to public/anon/authenticated API roles; only the trusted server-side `service_role` has table grants. No service-role/secret key is stored in the client or GitHub. Database checks confirmed that anon and authenticated roles cannot SELECT these tables, and the Supabase security checks returned no warning-level findings.
 
-This is a schema foundation only. No Edge Functions, app authentication flow, order execution, live provider, chart feed, wallet custody, or real-money trading have been connected or enabled yet. The Supabase dashboard project display name may still show its old label until renamed in project settings.
+This is a schema foundation only. No Edge Functions, app authentication flow, order execution, live provider, chart feed, wallet custody, or real-money trading have been connected or enabled yet. The Supabase dashboard display name still needs to be changed to VAULTX in Project Settings → General; this connector cannot rename the project display name.
 
 ## Rollout stages
 
