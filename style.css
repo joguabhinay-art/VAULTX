@@ -23,3 +23,6 @@
 .position-empty .empty-icon{font-size:30px;color:var(--gold);margin-bottom:10px}
 .position-empty strong{display:block;font-size:13px;margin-bottom:7px}
 .position-empty p{font-size:11px;color:var(--muted);line-height:1.6;margin:0}
+
+/* Market and Positions top row */
+.market-title-row{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 20px}.market-title-row h1{font-size:27px;line-height:1.1;letter-spacing:.16em;margin:0}.positions-chip{font-size:13px;font-weight:800;letter-spacing:.08em;padding:11px 17px;min-height:42px;box-shadow:0 0 18px rgba(231,196,119,.12)}.search-box{margin-top:0}
