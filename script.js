@@ -6,10 +6,11 @@ const coinNames={BTC:"Bitcoin",ETH:"Ethereum",BNB:"BNB",XRP:"XRP",SOL:"Solana",T
 let coins=[], allMarketCoins=[], coinById=new Map(), trending=[], positions=[], page=1, filter="all", query="", busy=false, positionView="open", marketView="market", marketSocket=null, reconnectDelay=1500, marketRefreshQueued=false, marketConnected=false, lastMarketSort=0;
 const usd=n=>n==null?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:n<1?4:2,maximumFractionDigits:n<1?6:2}).format(n);
 const pct=n=>n==null?"—":(n>0?"+":"")+Number(n).toFixed(2)+"%";
-function row(c,priority=false){const el=document.createElement("div");el.className="coin-row";el.dataset.coinId=c.id;el.tabIndex=0;el.setAttribute("role","button");el.setAttribute("aria-label","Open "+c.name+" trading chart");const who=document.createElement("div");who.className="coin-identity";const img=document.createElement("img");img.className="coin-logo";img.alt=c.name+" logo";img.decoding="async";img.loading=priority?"eager":"lazy";img.fetchPriority=priority?"high":"auto";img.src=c.image;img.onerror=()=>{const stage=Number(img.dataset.logoFallback||0);if(stage===0&&c.fallbackImage){img.dataset.logoFallback="1";img.src=c.fallbackImage;return}if(stage===1){img.dataset.logoFallback="2";img.src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/128/color/generic.png";return}const mark=document.createElement("span");mark.className="coin-logo-fallback";mark.textContent=String(c.baseSymbol||c.symbol||"?").slice(0,3);img.replaceWith(mark)};const names=document.createElement("div");names.className="coin-name";const title=document.createElement("strong");title.textContent=c.name;const ticker=document.createElement("small");ticker.textContent=c.symbol;names.append(title,ticker);who.append(img,names);const price=document.createElement("div");price.className="coin-price";price.textContent=usd(c.current_price);const change=document.createElement("div");change.className="coin-change "+(Number(c.price_change_percentage_24h)>=0?"positive":"negative");change.textContent=pct(c.price_change_percentage_24h);el.append(who,price,change);return el}
+function row(c,priority=false){const el=document.createElement("div");el.className="coin-row";el.dataset.coinId=c.id;el.tabIndex=0;el.setAttribute("role","button");el.setAttribute("aria-label","Open "+c.name+" trading chart");const who=document.createElement("div");who.className="coin-identity";const img=document.createElement("img");img.className="coin-logo";img.alt=c.name+" logo";img.decoding="async";img.loading=priority?"eager":"lazy";img.fetchPriority=priority?"high":"auto";img.src=c.image;img.onerror=()=>{if(img.dataset.genericFallback!=="1"){img.dataset.genericFallback="1";img.src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/128/color/generic.png";return}const mark=document.createElement("span");mark.className="coin-logo-fallback";mark.textContent=String(c.baseSymbol||c.symbol||"?").slice(0,3);img.replaceWith(mark)};const names=document.createElement("div");names.className="coin-name";const title=document.createElement("strong");title.textContent=c.name;const ticker=document.createElement("small");ticker.textContent=c.symbol;names.append(title,ticker);who.append(img,names);const price=document.createElement("div");price.className="coin-price";price.textContent=usd(c.current_price);const change=document.createElement("div");change.className="coin-change "+(Number(c.price_change_percentage_24h)>=0?"positive":"negative");change.textContent=pct(c.price_change_percentage_24h);el.append(who,price,change);return el}
 function updateCoinRow(el,c){
   const price=el.querySelector(".coin-price");if(price)price.textContent=usd(c.current_price);
   const change=el.querySelector(".coin-change");if(change){change.className="coin-change "+(Number(c.price_change_percentage_24h)>=0?"positive":"negative");change.textContent=pct(c.price_change_percentage_24h)}
+  const logo=el.querySelector(".coin-logo");if(logo&&c.image&&logo.dataset.logoUrl!==c.image){logo.dataset.logoUrl=c.image;logo.dataset.genericFallback="0";logo.src=c.image}
 }
 function render(target,list){
   if(!list.length){target.replaceChildren();const e=document.createElement("div");e.className="empty-state";e.textContent="No matching Binance USDT markets found.";target.append(e);return}
@@ -62,10 +63,65 @@ function toCoin(t){
   if(!Number.isFinite(price)||price<=0||!Number.isFinite(volume))return null;
   const change=Number(t.priceChangePercent??t.P);
   const iconBase=base.toLowerCase();
-  const image="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/128/color/"+iconBase+".png";
-  const fallbackImage="https://assets.coincap.io/assets/icons/"+iconBase+"@2x.png";
-  return {id:symbol,name:coinNames[base]||base,symbol:iconBase,baseSymbol:base,image,fallbackImage,current_price:price,price_change_percentage_24h:Number.isFinite(change)?change:(Number.isFinite(open)&&open>0?((price-open)/open)*100:null),high_24h:Number.isFinite(high)?high:null,low_24h:Number.isFinite(low)?low:null,total_volume:volume,quoteVolume:volume,binanceSymbol:symbol};
+  const image="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/128/color/generic.png";
+  return {id:symbol,name:coinNames[base]||base,symbol:iconBase,baseSymbol:base,image,current_price:price,price_change_percentage_24h:Number.isFinite(change)?change:(Number.isFinite(open)&&open>0?((price-open)/open)*100:null),high_24h:Number.isFinite(high)?high:null,low_24h:Number.isFinite(low)?low:null,total_volume:volume,quoteVolume:volume,binanceSymbol:symbol};
 }
+
+const coinLogoAliases={FET:["Artificial Superintelligence Alliance","Fetch.ai"],RNDR:["Render"],MATIC:["Polygon"],FTM:["Fantom"],XBT:["Bitcoin"]};
+const logoCacheKey="vaultx-cmc-logos-v1";
+const normalizeAssetName=value=>String(value||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+function applyLogoMetadata(payload){
+  const data=payload&&payload.data;if(!data||typeof data!=="object")return;
+  Object.entries(data).forEach(([symbol,entries])=>{
+    const list=Array.isArray(entries)?entries:[entries];
+    const wanted=allMarketCoins.filter(c=>c.baseSymbol===symbol);
+    wanted.forEach(coin=>{
+      const acceptedNames=[coin.name,...(coinLogoAliases[coin.baseSymbol]||[])].map(normalizeAssetName);
+      const match=list.find(item=>item&&item.logo&&acceptedNames.includes(normalizeAssetName(item.name)));
+      if(!match)return;
+      coin.image=String(match.logo).replace("/64x64/","/128x128/");
+      [home,market].forEach(host=>{
+        if(!host)return;
+        host.querySelectorAll(".coin-row").forEach(el=>{if(el.dataset.coinId===coin.id)updateCoinRow(el,coin)});
+      });
+      if(selectedCoin&&selectedCoin.id===coin.id){
+        const icon=document.getElementById("chartCoinIcon");
+        icon.style.backgroundImage="url('"+coin.image+"')";
+        icon.style.backgroundSize="cover";
+        icon.style.color="transparent";
+      }
+    });
+  });
+}
+async function loadCoinLogos(){
+  const symbols=[...new Set(allMarketCoins.map(c=>c.baseSymbol))];if(!symbols.length)return;
+  let cached={};
+  try{const saved=JSON.parse(localStorage.getItem(logoCacheKey)||"{}");if(saved&&saved.savedAt>Date.now()-7*86400000)cached=saved.logos||{}}catch(error){}
+  Object.entries(cached).forEach(([symbol,items])=>{
+    const coin=allMarketCoins.find(c=>c.baseSymbol===symbol);if(!coin||!Array.isArray(items))return;
+    const accepted=[coin.name,...(coinLogoAliases[symbol]||[])].map(normalizeAssetName);
+    const match=items.find(item=>item&&item.logo&&accepted.includes(normalizeAssetName(item.name)));
+    if(match)coin.image=String(match.logo).replace("/64x64/","/128x128/");
+  });
+  draw();
+  const missing=symbols.filter(symbol=>!cached[symbol]);
+  for(let start=0;start<missing.length;start+=80){
+    const batch=missing.slice(start,start+80);
+    try{
+      const url="https://pro-api.coinmarketcap.com/public-api/v2/cryptocurrency/info?symbol="+encodeURIComponent(batch.join(","));
+      const response=await fetch(url,{headers:{Accept:"application/json"},cache:"force-cache"});
+      if(!response.ok)throw Error("Coin logo metadata request failed: "+response.status);
+      const payload=await response.json();
+      if(payload.status&&payload.status.error_code)throw Error(payload.status.error_message||"Coin logo metadata unavailable");
+      const data=payload.data||{};
+      Object.entries(data).forEach(([symbol,items])=>{cached[symbol]=Array.isArray(items)?items:[items]});
+      applyLogoMetadata(payload);
+      try{localStorage.setItem(logoCacheKey,JSON.stringify({savedAt:Date.now(),logos:cached}))}catch(error){}
+    }catch(error){console.warn("VAULTX coin logo metadata batch unavailable",error);break}
+  }
+  applyLogoMetadata({data:cached});
+}
+
 function applyTicker(t){
   const coin=toCoin(t);if(!coin)return;
   const existing=coinById.get(coin.id);
@@ -102,6 +158,7 @@ async function loadBinanceMarket(){
     allMarketCoins=data.map(toCoin).filter(Boolean).sort((a,b)=>(b.quoteVolume||0)-(a.quoteVolume||0));coinById.clear();allMarketCoins.forEach(c=>coinById.set(c.id,c));lastMarketSort=Date.now();
     if(!allMarketCoins.length)throw Error("No Binance USDT spot markets returned");
     page=1;coins=allMarketCoins.slice(0,100);draw();
+    loadCoinLogos();
     setMarketStatus("Live Binance Spot feed · USDT≈USD · connecting stream",false);
     connectBinanceStream();
   }catch(error){console.error(error);setMarketStatus("Binance live market unavailable. Please retry later.",false);home.textContent="Live market temporarily unavailable. Please try again.";market.textContent="Live market temporarily unavailable. Please try again."}
